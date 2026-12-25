@@ -10,7 +10,9 @@ resources:
             - main
 
 pool:
-  name: shivamagent
+  name: nextops-infra-pool
+
+
 
 stages:
 
@@ -26,25 +28,26 @@ stages:
     displayName: Build NextOps Frontend
 
     steps:
-    - task: Npm@1
-      displayName: NPM Install
-      inputs:
-        command: install
-        workingDir: '$(Build.SourcesDirectory)'
 
     - task: Npm@1
-      displayName: NPM Build
+      displayName: NPM install
       inputs:
-        command: custom
-        workingDir: '$(Build.SourcesDirectory)'
+        command: 'install'
+        workingDir: '$(Build.SourcesDirectory)/environment/dev'
+
+    - task: Npm@1
+      displayName: NPM build
+      inputs:
+        command: 'custom'
+        workingDir: '$(Build.SourcesDirectory)/environment/dev'
         customCommand: 'run build'
 
     - task: PublishBuildArtifacts@1
-      displayName: Publish Artifact
+      displayName: publish artifact
       inputs:
-        PathtoPublish: '$(Build.SourcesDirectory)/dist'
-        ArtifactName: nextops
-        publishLocation: Container
+        PathtoPublish: '$(Build.ArtifactStagingDirectory)/dist'
+        ArtifactName: 'nextops'
+        publishLocation: 'Container'
 
 # ==============================
 # CD STAGE - DEPLOY APPLICATION
@@ -71,10 +74,12 @@ stages:
       displayName: Copy Files to Azure VM
       inputs:
         sshEndpoint: shivam_ssh_connection
-        sourceFolder: '$(System.ArtifactsDirectory)/nextops'
+        sourceFolder: '$(System.ArtifactsDirectory)/nextops-project'
         contents: '**'
         targetFolder: '/tmp/nextops'
         readyTimeout: '20000'
+
+
 
     - task: SSH@0
       displayName: Deploy on Nginx
