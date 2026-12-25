@@ -73,10 +73,10 @@ stages:
     - task: CopyFilesOverSSH@0
       displayName: Copy Files to Azure VM
       inputs:
-        sshEndpoint: shivam_ssh_connection
+        sshEndpoint: DK@infraproject
         sourceFolder: '$(System.ArtifactsDirectory)/nextops-project'
         contents: '**'
-        targetFolder: '/tmp/nextops'
+        targetFolder: '/tmp/nextops-project'
         readyTimeout: '20000'
 
 
@@ -84,7 +84,7 @@ stages:
     - task: SSH@0
       displayName: Deploy on Nginx
       inputs:
-        sshEndpoint: shivam_ssh_connection
+        sshEndpoint: DK@infraproject
         runOptions: inline
         inline: |
           sudo apt update
