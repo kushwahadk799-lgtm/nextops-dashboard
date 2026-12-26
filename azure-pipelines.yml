@@ -12,84 +12,82 @@ resources:
 pool:
   name: nextops-infra-pool
 
-
-
 stages:
 
-# ==============================
-# CI STAGE - BUILD APPLICATION
-# ==============================
-
+# CI STAGE
 - stage: CI_Stage
-  displayName: Build Application
+  displayName: Build NextOps Dashboard
 
   jobs:
   - job: BuildArtifact
-    displayName: Build NextOps Frontend
+    displayName: Build Application
 
     steps:
-
-    - task: Npm@1
-      displayName: NPM install
+    - task: NodeTool@0
+      displayName: Install Node.js
       inputs:
-        command: 'install'
-        workingDir: '$(Build.SourcesDirectory)/environment/dev'
+        versionSpec: '22.x'
 
     - task: Npm@1
-      displayName: NPM build
+      displayName: Install Dependencies
+      inputs:
+        command: 'ci'
+        workingDir: '$(Build.SourcesDirectory)'
+
+    - task: Npm@1
+      displayName: Build Application
       inputs:
         command: 'custom'
-        workingDir: '$(Build.SourcesDirectory)/environment/dev'
+        workingDir: '$(Build.SourcesDirectory)'
         customCommand: 'run build'
 
     - task: PublishBuildArtifacts@1
-      displayName: publish artifact
+      displayName: Publish Artifact
       inputs:
-        PathtoPublish: '$(Build.ArtifactStagingDirectory)/dist'
+        PathtoPublish: '$(Build.SourcesDirectory)/dist'
         ArtifactName: 'nextops'
         publishLocation: 'Container'
 
-# ==============================
-# CD STAGE - DEPLOY APPLICATION
-# ==============================
-
+# CD STAGE
 - stage: CD_Stage
-  displayName: Deploy Application
+  displayName: Deploy NextOps Dashboard
   dependsOn: CI_Stage
+  condition: succeeded()
 
   jobs:
-  - job: DownloadArtifact
-    displayName: Download and Deploy
+  - job: DeployApplication
+    displayName: Deploy on Azure Ubuntu VM
 
     steps:
     - task: DownloadBuildArtifacts@1
       displayName: Download Artifact
       inputs:
-        buildType: current
-        downloadType: single
-        artifactName: nextops
+        buildType: 'current'
+        downloadType: 'single'
+        artifactName: 'nextops'
         downloadPath: '$(System.ArtifactsDirectory)'
 
     - task: CopyFilesOverSSH@0
       displayName: Copy Files to Azure VM
       inputs:
-        sshEndpoint: DK@infraproject
-        sourceFolder: '$(System.ArtifactsDirectory)/nextops-project'
+        sshEndpoint: 'nextops-vm-ssh'
+        sourceFolder: '$(System.ArtifactsDirectory)/nextops'
         contents: '**'
-        targetFolder: '/tmp/nextops-project'
+        targetFolder: '/tmp/nextops'
         readyTimeout: '20000'
 
-
-
     - task: SSH@0
-      displayName: Deploy on Nginx
+      displayName: Deploy Application using Nginx
       inputs:
-        sshEndpoint: DK@infraproject
-        runOptions: inline
+        sshEndpoint: 'nextops-vm-ssh'
+        runOptions: 'inline'
         inline: |
-          sudo apt update
-          sudo apt install -y nginx
-          sudo cp -r /tmp/nextops/. /var/www/html/
-          sudo systemctl reload nginx
+          sudo apt-get update
+          sudo apt-get install -y nginx
+          sudo mkdir -p /var/www/html
+          sudo cp -a /tmp/nextops/. /var/www/html/
+          sudo nginx -t
+          sudo systemctl enable nginx
+          sudo systemctl restart nginx
         failOnStdErr: false
         readyTimeout: '20000'
