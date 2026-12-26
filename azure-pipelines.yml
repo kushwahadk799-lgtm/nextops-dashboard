@@ -70,7 +70,7 @@ stages:
     - task: CopyFilesOverSSH@0
       displayName: Copy Files to Azure VM
       inputs:
-        sshEndpoint: 'nextops-vm-ssh'
+        sshEndpoint: 'dhirendra_nextops_ssh'
         sourceFolder: '$(System.ArtifactsDirectory)/nextops'
         contents: '**'
         targetFolder: '/tmp/nextops'
@@ -79,7 +79,7 @@ stages:
     - task: SSH@0
       displayName: Deploy Application using Nginx
       inputs:
-        sshEndpoint: 'nextops-vm-ssh'
+        sshEndpoint: 'dhirendra_nextops_ssh'
         runOptions: 'inline'
         inline: |
           sudo apt-get update
