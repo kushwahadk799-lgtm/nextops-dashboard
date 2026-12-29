@@ -1,93 +1,81 @@
 trigger: none
 
-resources:
-  pipelines:
-    - pipeline: InfraPipeline
-      source: nextops-project
-      trigger:
-        branches:
-          include:
-            - main
+resources: 
+ pipelines:
+   - pipeline: infrapipeline
+     source: nextops-project
+     trigger: 
+      branches:
+        include:
+          - main
 
 pool:
   name: nextops-infra-pool
 
 stages:
+  - stage: buildstage
+    displayName: build the nextops dashboard
+    jobs:
+      - job: buildapplication
+        displayName: build application
+        steps:
+        - task: Npm@1
+          inputs:
+            command: 'ci'
+            workingDir: '$(Build.SourcesDirectory)'
 
-# CI STAGE
-- stage: CI_Stage
-  displayName: Build NextOps Dashboard
+        - task: Npm@1
+          inputs:
+            command: 'custom'
+            workingDir: '$(Build.SourcesDirectory)'
+            customCommand: 'run build'
 
-  jobs:
-  - job: BuildArtifact
-    displayName: Build Application
+        - task: PublishBuildArtifacts@1
+          inputs:
+            PathtoPublish: '$(Build.ArtifactStagingDirectory)/dist'
+            ArtifactName: 'nextops'
+            publishLocation: 'Container'
 
-    steps:
-    - task: NodeTool@0
-      displayName: Install Node.js
-      inputs:
-        versionSpec: '22.x'
+  - stage: deployeestage
+    displayName: deployee nextops ashboard
+    dependsOn: buildstage
+    condition: succeeded()
+    jobs:
+      - job: deployeeapplication
+        displayName: deployee the application into the linux vm
+        steps:
+        - task: DownloadBuildArtifacts@1
+          inputs:
+            buildType: 'current'
+            downloadType: 'single'
+            artifactName: 'nextops'
+            downloadPath: '$(Pipeline.Workspace)'
 
-    - task: Npm@1
-      displayName: Install Dependencies
-      inputs:
-        command: 'ci'
-        workingDir: '$(Build.SourcesDirectory)'
+        - task: CopyFilesOverSSH@0
+          inputs:
+            sshEndpoint: 'dhirendra_nextops_ssh'
+            sourceFolder: '$(Pipeline.Workspace)/nextops'
+            contents: '**'
+            targetFolder: '/tmp/nextops'
+            cleanTargetFolder: true
+            readyTimeout: '20000'
 
-    - task: Npm@1
-      displayName: Build Application
-      inputs:
-        command: 'custom'
-        workingDir: '$(Build.SourcesDirectory)'
-        customCommand: 'run build'
+        - task: SSH@0
+          inputs:
+            sshEndpoint: 'dhirendra_nextops_ssh'
+            runOptions: 'commands'
+            commands: |
+              sudo mkdir -p /var/www/html
+              sudo cp -a /tmp/nextops/. /var/www/html/
+              sudo nginx -t
+              sudo systemctl reload nginx
+            readyTimeout: '20000'    
 
-    - task: PublishBuildArtifacts@1
-      displayName: Publish Artifact
-      inputs:
-        PathtoPublish: '$(Build.SourcesDirectory)/dist'
-        ArtifactName: 'nextops'
-        publishLocation: 'Container'
 
-# CD STAGE
-- stage: CD_Stage
-  displayName: Deploy NextOps Dashboard
-  dependsOn: CI_Stage
-  condition: succeeded()
+        
 
-  jobs:
-  - job: DeployApplication
-    displayName: Deploy on Azure Ubuntu VM
 
-    steps:
-    - task: DownloadBuildArtifacts@1
-      displayName: Download Artifact
-      inputs:
-        buildType: 'current'
-        downloadType: 'single'
-        artifactName: 'nextops'
-        downloadPath: '$(System.ArtifactsDirectory)'
+        
+        
 
-    - task: CopyFilesOverSSH@0
-      displayName: Copy Files to Azure VM
-      inputs:
-        sshEndpoint: 'dhirendra_nextops_ssh'
-        sourceFolder: '$(System.ArtifactsDirectory)/nextops'
-        contents: '**'
-        targetFolder: '/tmp/nextops'
-        readyTimeout: '20000'
-
-    - task: SSH@0
-      displayName: Deploy Application using Nginx
-      inputs:
-        sshEndpoint: 'dhirendra_nextops_ssh'
-        runOptions: 'inline'
-        inline: |
-          sudo apt-get update
-          sudo apt-get install -y nginx
-          sudo mkdir -p /var/www/html
-          sudo cp -a /tmp/nextops/. /var/www/html/
-          sudo nginx -t
-          sudo systemctl enable nginx
-          sudo systemctl restart nginx
-        failOnStdErr: false
-        readyTimeout: '20000'
+        
