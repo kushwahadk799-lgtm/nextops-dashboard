@@ -19,6 +19,11 @@ stages:
       - job: buildapplication
         displayName: build application
         steps:
+        - task: NodeTool@0
+          displayName: Install Node.js
+          inputs:
+            versionSpec: '22.x'
+            
         - task: Npm@1
           inputs:
             command: 'ci'
@@ -32,7 +37,7 @@ stages:
 
         - task: PublishBuildArtifacts@1
           inputs:
-            PathtoPublish: '$(Build.ArtifactStagingDirectory)/dist'
+            PathtoPublish: '$(Build.SourcesDirectory)/dist'
             ArtifactName: 'nextops'
             publishLocation: 'Container'
 
